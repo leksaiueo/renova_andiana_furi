@@ -1,67 +1,70 @@
-import { useState } from "react";
-import LandingPage from "./components//LandingPage.tsx";
+import { useEffect, useRef, useState } from "react";
+import { Pause, Play } from "lucide-react";
+import Vinyl from "./components/Vinyl";
+import MemoryGame from "./components/MemoryGame";
+import Cake from "./components/Cake";
+import Letter from "./components/Letter";
+import LandingPage from "./components/LandingPage";
 
-const questions = [
-  "Sayang suka aku gak?",
-  "Boong suka aku gak?",
-  "Beneran suka aku gak?",
-  "Plis tekan iya dong!",
-  "Kesempatan terakhir, suka aku gak?",
-  "Harus suka aku, kan aku maksa!?",
-];
+// Playlist: diputar berurutan, habis lagu terakhir balik ke awal.
+// Ganti src dengan file di /public/assets/music atau URL langsung ke file audio.
+const SONGS = ["/assets/music/jatuh_suka.mp3", "/assets/music/komang.mp3", "/assets/music/sepatu.mp3"];
 
-const questionImages = [
-  "/assets/meme/love.jpg",
-  "/assets/meme/kaget.png",
-  "/assets/meme/suki.jpg",
-  "/assets/meme/nangid.webp",
-  "/assets/meme/buatkamu.jpg",
-  "/assets/meme/beluga.jpeg",
-];
+type Step = "song" | "game" | "cake" | "letter" | "landing";
 
 function App() {
-  const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
-  const [passed, setPassed] = useState(false);
+  const [step, setStep] = useState<Step>("song");
+  const [playing, setPlaying] = useState(false);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const trackRef = useRef(0);
 
-  const handleYes = () => {
-    setPassed(true);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
+
+  const play = (i: number) => {
+    const audio = audioRef.current!;
+    trackRef.current = i;
+    audio.src = SONGS[i];
+    audio.play().then(() => setPlaying(true), () => setPlaying(false));
   };
 
-  const handleNo = () => {
-    setCurrentQuestionIndex((prev) => (prev + 1) % questions.length);
+  const start = () => {
+    play(0);
+    setTimeout(() => setStep("game"), 2200);
   };
 
-  if (passed) {
-    return <LandingPage />;
-  }
+  const toggle = () => {
+    const audio = audioRef.current!;
+    if (audio.paused) audio.play().then(() => setPlaying(true));
+    else {
+      audio.pause();
+      setPlaying(false);
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-pink-100 to-purple-100 flex items-center justify-center">
-      <div className="bg-white p-8 rounded-2xl shadow-xl text-center max-w-md mx-4">
-        <img
-          src={questionImages[currentQuestionIndex]}
-          alt="Question Image"
-          className="w-32 h-32 mx-auto mb-4 rounded-lg object-cover"
-        />
-        <h1 className="text-2xl font-bold text-gray-800 mb-6">
-          {questions[currentQuestionIndex]}
-        </h1>
-        <div className="flex gap-4 justify-center">
-          <button
-            onClick={handleYes}
-            className="bg-pink-500 text-white px-6 py-2 rounded-full font-medium hover:bg-pink-600 transition-colors"
-          >
-            Yes
-          </button>
-          <button
-            onClick={handleNo}
-            className="bg-gray-300 text-gray-700 px-6 py-2 rounded-full font-medium hover:bg-gray-400 transition-colors"
-          >
-            No
-          </button>
-        </div>
-      </div>
-    </div>
+    <>
+      <audio ref={audioRef} onEnded={() => play((trackRef.current + 1) % SONGS.length)} />
+
+      <main key={step} className="page-in">
+        {step === "song" && <Vinyl onStart={start} />}
+        {step === "game" && <MemoryGame onDone={() => setStep("cake")} />}
+        {step === "cake" && <Cake onDone={() => setStep("letter")} />}
+        {step === "letter" && <Letter onDone={() => setStep("landing")} />}
+        {step === "landing" && <LandingPage />}
+      </main>
+
+      {step !== "song" && (
+        <button
+          onClick={toggle}
+          aria-label={playing ? "Pause lagu" : "Putar lagu"}
+          className="fixed bottom-4 left-4 z-50 grid h-12 w-12 place-items-center rounded-full bg-forest text-paper shadow-lg transition hover:bg-moss active:scale-95"
+        >
+          {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
+        </button>
+      )}
+    </>
   );
 }
 
